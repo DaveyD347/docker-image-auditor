@@ -1,0 +1,411 @@
+{
+  "tool": {
+    "name": "dockaudit",
+    "version": "1.0.0"
+  },
+  "targets": [
+    {
+      "target": "examples/insecure/Dockerfile",
+      "kind": "dockerfile",
+      "summary": {
+        "stages": "1",
+        "final base": "node"
+      },
+      "counts": {
+        "critical": 3,
+        "high": 2,
+        "medium": 9,
+        "low": 2,
+        "info": 0
+      },
+      "error": null,
+      "warnings": [],
+      "findings": [
+        {
+          "rule": "DF007",
+          "title": "Hard-coded credential",
+          "severity": "critical",
+          "message": "AWS access key ID in ENV instruction",
+          "line": 6,
+          "evidence": "AKIA************MPLE",
+          "fix": "Revoke and rotate the credential, remove it from the Dockerfile (and git history), and pass it at build time with `RUN --mount=type=secret` or at runtime from a secret store.",
+          "cis": "4.10"
+        },
+        {
+          "rule": "DF007",
+          "title": "Hard-coded credential",
+          "severity": "critical",
+          "message": "password in URL in ENV instruction",
+          "line": 6,
+          "evidence": "s3***********rd",
+          "fix": "Revoke and rotate the credential, remove it from the Dockerfile (and git history), and pass it at build time with `RUN --mount=type=secret` or at runtime from a secret store.",
+          "cis": "4.10"
+        },
+        {
+          "rule": "DF016",
+          "title": "Secret deleted in a later layer is still in the image",
+          "severity": "critical",
+          "message": "COPY id_rsa (SSH private key) is deleted on line 16, but stays recoverable from this instruction's layer",
+          "line": 15,
+          "evidence": null,
+          "fix": "Never copy the secret. Use `RUN --mount=type=secret,id=key,target=/root/.ssh/id_rsa ...` so it is available for one step and never written to a layer, or do the work in a build stage that is not shipped.",
+          "cis": "4.10"
+        },
+        {
+          "rule": "DF001",
+          "title": "No USER instruction: container runs as root",
+          "severity": "high",
+          "message": "final stage (stage 1, FROM node) never sets USER",
+          "line": 3,
+          "evidence": null,
+          "fix": "Create a dedicated user and switch to it before CMD/ENTRYPOINT, e.g. `RUN useradd --system --uid 10001 app` then `USER 10001`.",
+          "cis": "4.1"
+        },
+        {
+          "rule": "DF012",
+          "title": "TLS or signature verification disabled",
+          "severity": "high",
+          "message": "Node.js TLS verification disabled",
+          "line": 6,
+          "evidence": "NODE_TLS_REJECT_UNAUTHORIZED=0",
+          "fix": "Remove the flag. If a corporate proxy re-signs TLS, add its CA certificate to the image's trust store instead of disabling verification.",
+          "cis": null
+        },
+        {
+          "rule": "DF003",
+          "title": "Base image uses the latest tag",
+          "severity": "medium",
+          "message": "FROM node has no tag, so it pulls `latest`",
+          "line": 3,
+          "evidence": null,
+          "fix": "Pin a specific version tag such as `python:3.13-slim`, ideally with a digest (`python:3.13-slim@sha256:...`).",
+          "cis": null
+        },
+        {
+          "rule": "DF006",
+          "title": "Secret in ENV or ARG",
+          "severity": "medium",
+          "message": "build argument `NPM_TOKEN` looks like a secret; build args used by RUN are recorded in the image history",
+          "line": 5,
+          "evidence": null,
+          "fix": "Pass build-time secrets with BuildKit secret mounts (`RUN --mount=type=secret,id=npm_token ...` and `docker build --secret id=npm_token,env=NPM_TOKEN`) and inject runtime secrets from the orchestrator (Docker/Kubernetes secrets, a vault) instead of baking them into the image.",
+          "cis": "4.10"
+        },
+        {
+          "rule": "DF011",
+          "title": "Remote script piped to a shell",
+          "severity": "medium",
+          "message": "RUN pipes a downloaded script straight into an interpreter",
+          "line": 10,
+          "evidence": "curl -fsSL https://deb.nodesource.com/setup_22.x | bash",
+          "fix": "Download the script to a file, verify a pinned checksum or signature, then run it. Better still, install from the distribution's package manager.",
+          "cis": null
+        },
+        {
+          "rule": "DF014",
+          "title": "SSH server in the image",
+          "severity": "medium",
+          "message": "RUN installs an SSH server",
+          "line": 10,
+          "evidence": null,
+          "fix": "Remove openssh-server and `EXPOSE 22`.",
+          "cis": "5.6"
+        },
+        {
+          "rule": "DF015",
+          "title": "sudo used in the image",
+          "severity": "medium",
+          "message": "RUN uses or installs sudo",
+          "line": 10,
+          "evidence": null,
+          "fix": "Run the privileged step before switching USER, and do not install sudo. If you need to drop privileges at runtime, use `gosu` or `su-exec`.",
+          "cis": null
+        },
+        {
+          "rule": "DF017",
+          "title": "Whole build context copied without a .dockerignore",
+          "severity": "medium",
+          "message": "COPY . copies the whole build context and there is no .dockerignore",
+          "line": 14,
+          "evidence": null,
+          "fix": "Add a `.dockerignore` that excludes at least `.git`, `.env*`, `*.pem`, `*.key` and local config, or copy only the paths the app needs.",
+          "cis": null
+        },
+        {
+          "rule": "DF009",
+          "title": "ADD downloads a remote file without a checksum",
+          "severity": "medium",
+          "message": "ADD https://example.com/tools/healthcheck.sh is not verified with --checksum",
+          "line": 20,
+          "evidence": null,
+          "fix": "Use `ADD --checksum=sha256:<hash> <url> <dest>` (BuildKit), or download with curl and verify with `sha256sum -c` in the same RUN.",
+          "cis": null
+        },
+        {
+          "rule": "DF013",
+          "title": "World-writable permissions",
+          "severity": "medium",
+          "message": "chmod 777 makes files world-writable",
+          "line": 22,
+          "evidence": null,
+          "fix": "Give ownership to the runtime user instead: `COPY --chown=app:app ...` or `chown app:app`, with permissions such as 755 for directories and 644 for files.",
+          "cis": null
+        },
+        {
+          "rule": "DF014",
+          "title": "SSH server in the image",
+          "severity": "medium",
+          "message": "EXPOSE 22 publishes an SSH port",
+          "line": 24,
+          "evidence": null,
+          "fix": "Remove openssh-server and `EXPOSE 22`.",
+          "cis": "5.6"
+        },
+        {
+          "rule": "DF005",
+          "title": "No HEALTHCHECK",
+          "severity": "low",
+          "message": "final stage (stage 1) defines no HEALTHCHECK",
+          "line": 3,
+          "evidence": null,
+          "fix": "Add a cheap probe, e.g. `HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://localhost:8080/health || exit 1`. (Kubernetes ignores HEALTHCHECK; there, define liveness and readiness probes instead.)",
+          "cis": "4.6"
+        },
+        {
+          "rule": "DF010",
+          "title": "ADD used instead of COPY",
+          "severity": "low",
+          "message": "ADD config.json copies local files; use COPY",
+          "line": 21,
+          "evidence": null,
+          "fix": "Use COPY for local files and directories; keep ADD for the cases that need extraction or a verified remote download.",
+          "cis": "4.9"
+        }
+      ]
+    },
+    {
+      "target": "examples/hardened/Dockerfile",
+      "kind": "dockerfile",
+      "summary": {
+        "stages": "2",
+        "final base": "gcr.io/distroless/nodejs22-debian12:nonroot@sha256:13593b7570658e8477de39e2f4a1dd25db2f836d68a0ba771251572d23bb4f8e"
+      },
+      "counts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0,
+        "info": 0
+      },
+      "error": null,
+      "warnings": [],
+      "findings": []
+    },
+    {
+      "target": "acme/demo-api:latest",
+      "kind": "image",
+      "summary": {
+        "platform": "linux/amd64",
+        "layers": "5",
+        "user": "(none: root)",
+        "created": "2025-03-02T09:14:00Z",
+        "source": "docker-archive",
+        "files scanned": "11 of 13"
+      },
+      "counts": {
+        "critical": 7,
+        "high": 3,
+        "medium": 2,
+        "low": 2,
+        "info": 0
+      },
+      "error": null,
+      "warnings": [],
+      "findings": [
+        {
+          "rule": "IMG004",
+          "title": "Secret in image environment",
+          "severity": "critical",
+          "message": "ENV DATABASE_URL contains a password in URL",
+          "line": null,
+          "evidence": "DATABASE_URL=wXHA**********BOTi",
+          "fix": "Remove the ENV from the Dockerfile, rotate the credential and inject it at runtime from a secret store.",
+          "cis": "4.10"
+        },
+        {
+          "rule": "IMG005",
+          "title": "Secret in build history",
+          "severity": "critical",
+          "message": "history step 4 contains a password in URL",
+          "line": null,
+          "evidence": "wXHA**********BOTi",
+          "fix": "Rotate the credential and rebuild using `RUN --mount=type=secret` instead of build args.",
+          "cis": "4.10"
+        },
+        {
+          "rule": "IMG005",
+          "title": "Secret in build history",
+          "severity": "critical",
+          "message": "history step 8 contains an npm token",
+          "line": null,
+          "evidence": "npm_********************************Rgzj",
+          "fix": "Rotate the credential and rebuild using `RUN --mount=type=secret` instead of build args.",
+          "cis": "4.10"
+        },
+        {
+          "rule": "IMG007",
+          "title": "Secret found in image file",
+          "severity": "critical",
+          "message": "/app/.env is a dotenv file containing a GitHub token (from layer 2/5 (COPY . . # buildkit))",
+          "line": null,
+          "evidence": "ghp_********************************1e16, wXHA**********BOTi",
+          "fix": "Rotate the credential, remove it from the image, and load it at runtime from a secret store.",
+          "cis": "4.10",
+          "context": {
+            "path": "/app/.env",
+            "layer": "2"
+          }
+        },
+        {
+          "rule": "IMG007",
+          "title": "Secret found in image file",
+          "severity": "critical",
+          "message": "/app/.npmrc is an npm config file containing an npm token (from layer 4/5 (RUN |1 NPM_TOKEN=npm_********************************Rgzj /bin/sh -c \u2026))",
+          "line": null,
+          "evidence": "npm_********************************Rgzj",
+          "fix": "Rotate the credential, remove it from the image, and load it at runtime from a secret store.",
+          "cis": "4.10",
+          "context": {
+            "path": "/app/.npmrc",
+            "layer": "4"
+          }
+        },
+        {
+          "rule": "IMG007",
+          "title": "Secret found in image file",
+          "severity": "critical",
+          "message": "/root/.aws/credentials is an AWS credentials file containing an AWS access key ID (from layer 5/5 (RUN /bin/sh -c mkdir -p /root/.aws && printf ... > /root/.aws/credent\u2026))",
+          "line": null,
+          "evidence": "AKIA************VCWW, OyNj********************************sxQI",
+          "fix": "Rotate the credential, remove it from the image, and load it at runtime from a secret store.",
+          "cis": "4.10",
+          "context": {
+            "path": "/root/.aws/credentials",
+            "layer": "5"
+          }
+        },
+        {
+          "rule": "IMG008",
+          "title": "Deleted secret still recoverable from a layer",
+          "severity": "critical",
+          "message": "/root/.ssh/id_rsa (SSH private key) was added in layer 3/5 (COPY id_rsa /root/.ssh/id_rsa # buildkit) and deleted in layer 4, but is still in the earlier layer",
+          "line": null,
+          "evidence": "-----BEGIN OPENSSH PRIVATE KEY-----",
+          "fix": "Rotate the credential. Rebuild so the secret never lands in a layer: use `RUN --mount=type=secret`, or a multi-stage build whose final stage copies only the build output. `docker build --squash` is not a fix for images that were already pushed.",
+          "cis": "4.10",
+          "context": {
+            "path": "/root/.ssh/id_rsa",
+            "layer": "3"
+          }
+        },
+        {
+          "rule": "IMG001",
+          "title": "Image runs as root",
+          "severity": "high",
+          "message": "image config has no User; containers run as root",
+          "line": null,
+          "evidence": null,
+          "fix": "Add `USER <uid>` to the Dockerfile's final stage, or run with `--user` / `runAsNonRoot` as a stopgap.",
+          "cis": "4.1"
+        },
+        {
+          "rule": "IMG004",
+          "title": "Secret in image environment",
+          "severity": "high",
+          "message": "ENV API_SECRET looks like a credential",
+          "line": null,
+          "evidence": "API_SECRET=iTOB**********AHXw",
+          "fix": "Remove the ENV from the Dockerfile, rotate the credential and inject it at runtime from a secret store.",
+          "cis": "4.10"
+        },
+        {
+          "rule": "IMG006",
+          "title": "Credential file in image",
+          "severity": "high",
+          "message": "/app/.git/config: git repository metadata (from layer 2/5 (COPY . . # buildkit))",
+          "line": null,
+          "evidence": null,
+          "fix": "Remove it from the build (and add it to `.dockerignore`), rotate the credential, and mount secrets at build time or runtime instead.",
+          "cis": "4.10",
+          "context": {
+            "path": "/app/.git/config",
+            "layer": "2"
+          }
+        },
+        {
+          "rule": "IMG003",
+          "title": "Image referenced by the latest tag",
+          "severity": "medium",
+          "message": "acme/demo-api:latest uses the latest tag",
+          "line": null,
+          "evidence": null,
+          "fix": "Deploy by immutable version tag or, better, by digest (`repo@sha256:...`).",
+          "cis": null
+        },
+        {
+          "rule": "IMG009",
+          "title": "SSH port exposed",
+          "severity": "medium",
+          "message": "image exposes 22/tcp",
+          "line": null,
+          "evidence": null,
+          "fix": "Remove sshd and `EXPOSE 22`; use `docker exec` or `kubectl exec` for shell access.",
+          "cis": "5.6"
+        },
+        {
+          "rule": "IMG002",
+          "title": "No HEALTHCHECK in image",
+          "severity": "low",
+          "message": "image defines no HEALTHCHECK",
+          "line": null,
+          "evidence": null,
+          "fix": "Add a `HEALTHCHECK` instruction (or define liveness/readiness probes where Kubernetes runs it).",
+          "cis": "4.6"
+        },
+        {
+          "rule": "IMG010",
+          "title": "Image is stale",
+          "severity": "low",
+          "message": "image was built 640 days ago (2025-03-02)",
+          "line": null,
+          "evidence": null,
+          "fix": "Rebuild regularly (weekly is common) from an updated base image, and automate it in CI.",
+          "cis": null
+        }
+      ]
+    },
+    {
+      "target": "build/demo-hardened.tar",
+      "kind": "image",
+      "summary": {
+        "platform": "linux/amd64",
+        "layers": "2",
+        "user": "65532:65532",
+        "created": "2026-11-30T12:00:00Z",
+        "source": "oci-layout",
+        "digest": "sha256:5f3dabb5b4f8c6b513a96d41663b12aeebfedb1fe75c6f339cab66d626a5a5b4",
+        "files scanned": "5 of 7"
+      },
+      "counts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0,
+        "info": 0
+      },
+      "error": null,
+      "warnings": [],
+      "findings": []
+    }
+  ]
+}

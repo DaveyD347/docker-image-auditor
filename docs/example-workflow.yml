@@ -1,0 +1,41 @@
+# .github/workflows/container-security.yml
+#
+# Lints every Dockerfile on pull requests, then builds the image and audits the
+# result, including secrets hidden in earlier layers. Findings appear as PR
+# annotations, in the job summary and (with the upload step) in the Security tab.
+name: Container security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write   # only needed for the SARIF upload
+
+jobs:
+  dockaudit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install git+https://github.com/DaveyD347/docker-image-auditor
+
+      - name: Lint Dockerfiles
+        run: dockaudit file . --fail-on high --sarif-file dockerfile.sarif
+
+      - name: Build image
+        run: docker build -t app:${{ github.sha }} .
+
+      - name: Audit the built image
+        run: dockaudit image app:${{ github.sha }} --fail-on critical --sarif-file image.sarif
+
+      - name: Upload to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: dockerfile.sarif
+          category: dockaudit-dockerfile

@@ -1,0 +1,23 @@
+# Copy to .dockaudit.toml in your repository root. Every setting is optional.
+
+# Rules to skip everywhere (see `dockaudit rules`).
+skip = ["DF004"]
+
+# Exit 1 when a finding is at or above this severity: info, low, medium, high, critical, none.
+fail-on = "high"
+
+# Raise or lower individual rules.
+[severity]
+DF005 = "medium"   # we deploy on plain Docker, so health checks matter
+
+# Paths to leave out of `dockaudit file` directory scans.
+exclude = ["tests/fixtures/*"]
+
+# Values for ARGs used in FROM lines.
+[build-args]
+NODE_VERSION = "22"
+
+[image]
+max-age-days = 90                  # IMG010: rebuild at least quarterly
+max-file-size-kb = 1024            # largest file whose contents are scanned for secrets
+allow-paths = ["/app/test-certs/*"] # added to the built-in allow-list (docs, test fixtures...)

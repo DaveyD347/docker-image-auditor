@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (Python ${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: windows-latest
+            python: "3.13"
+          - os: macos-latest
+            python: "3.13"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install ruff
+      - run: ruff check .
+      - run: ruff format --check .
+
+  examples:
+    name: CLI on the examples and demo images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install .
+      - name: Hardened Dockerfile passes a strict gate
+        run: dockaudit file examples/hardened --fail-on low
+      - name: Insecure Dockerfile fails and annotates the PR
+        run: |
+          set +e
+          dockaudit file examples/insecure --github --sarif-file insecure.sarif
+          code=$?
+          set -e
+          test "$code" = "1"
+          grep -q '"ruleId": "DF016"' insecure.sarif
+      - name: Demo images
+        run: |
+          python examples/build_demo_images.py
+          dockaudit image build/demo-hardened.tar --fail-on low
+          set +e
+          dockaudit image build/demo-leaky.tar -f json -o leaky.json
+          code=$?
+          set -e
+          test "$code" = "1"
+          grep -q '"rule": "IMG008"' leaky.json
+      - name: Docs are up to date
+        run: |
+          python scripts/gen_rules_doc.py
+          python scripts/gen_samples.py
+          git diff --exit-code docs/
+
+  real-image:
+    name: Audit a real image with Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install .
+      - name: Build a leaky image and audit it through the daemon
+        run: |
+          docker build -q -t dockaudit-demo:ci --build-arg API_TOKEN=not-a-real-token tests/fixtures/real-build
+          set +e
+          dockaudit image dockaudit-demo:ci --docker -f json -o real.json
+          set -e
+          python - <<'PY'
+          import json
+          rules = {f["rule"] for f in json.load(open("real.json"))["targets"][0]["findings"]}
+          print(sorted(rules))
+          assert {"IMG001", "IMG002", "IMG004", "IMG005", "IMG008", "IMG009"} <= rules, rules
+          PY
+      - name: Pull from a registry without the daemon
+        run: dockaudit image --remote alpine:3.20 --fail-on none

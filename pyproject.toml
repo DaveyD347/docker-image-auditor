@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "docker-image-auditor"
+version = "1.0.0"
+description = "Audit Dockerfiles and container images for root users, latest tags, secrets left in layers and missing health checks"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []
+keywords = ["docker", "dockerfile", "container", "security", "secrets", "oci", "sarif", "devsecops", "cis-benchmark"]
+authors = [{ name = "Dave Alexis" }]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Security",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "ruff>=0.5"]
+
+[project.scripts]
+dockaudit = "dockaudit.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/DaveyD347/docker-image-auditor"
+Issues = "https://github.com/DaveyD347/docker-image-auditor/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests", "examples"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["dockaudit", "imagekit", "build_demo_images", "conftest"]

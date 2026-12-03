@@ -1,0 +1,1432 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "dockaudit",
+          "version": "1.0.0",
+          "informationUri": "https://github.com/DaveyD347/docker-image-auditor",
+          "rules": [
+            {
+              "id": "DF001",
+              "name": "NoUserInstructionContainerRunsAsRoot",
+              "shortDescription": {
+                "text": "No USER instruction: container runs as root"
+              },
+              "fullDescription": {
+                "text": "The final stage never switches to an unprivileged user, so the container's main process runs as root (UID 0). A compromise of the application then gives the attacker root inside the container, which makes kernel and runtime escapes far more dangerous."
+              },
+              "help": {
+                "text": "Create a dedicated user and switch to it before CMD/ENTRYPOINT, e.g. RUN useradd --system --uid 10001 app then USER 10001.",
+                "markdown": "**Fix:** Create a dedicated user and switch to it before CMD/ENTRYPOINT, e.g. `RUN useradd --system --uid 10001 app` then `USER 10001`."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#df001",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "docker",
+                  "dockerfile",
+                  "CIS-Docker-4.1"
+                ]
+              }
+            },
+            {
+              "id": "DF003",
+              "name": "BaseImageUsesTheLatestTag",
+              "shortDescription": {
+                "text": "Base image uses the latest tag"
+              },
+              "fullDescription": {
+                "text": "`latest` (or no tag at all) is a moving target: every build can pull a different image, with different packages, a different default user or a new major version. Builds are not reproducible and a compromised or broken upstream push flows straight into your image."
+              },
+              "help": {
+                "text": "Pin a specific version tag such as python:3.13-slim, ideally with a digest (python:3.13-slim@sha256:...).",
+                "markdown": "**Fix:** Pin a specific version tag such as `python:3.13-slim`, ideally with a digest (`python:3.13-slim@sha256:...`)."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#df003",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "docker",
+                  "dockerfile"
+                ]
+              }
+            },
+            {
+              "id": "DF005",
+              "name": "NoHealthcheck",
+              "shortDescription": {
+                "text": "No HEALTHCHECK"
+              },
+              "fullDescription": {
+                "text": "Without a HEALTHCHECK, Docker and Swarm only know whether the process is running, not whether it works. A hung or deadlocked service keeps receiving traffic and is never restarted."
+              },
+              "help": {
+                "text": "Add a cheap probe, e.g. HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://localhost:8080/health || exit 1. (Kubernetes ignores HEALTHCHECK; there, define liveness and readiness probes instead.)",
+                "markdown": "**Fix:** Add a cheap probe, e.g. `HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://localhost:8080/health || exit 1`. (Kubernetes ignores HEALTHCHECK; there, define liveness and readiness probes instead.)"
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#df005",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "security-severity": "3.0",
+                "tags": [
+                  "security",
+                  "docker",
+                  "dockerfile",
+                  "CIS-Docker-4.6"
+                ]
+              }
+            },
+            {
+              "id": "DF006",
+              "name": "SecretInEnvOrArg",
+              "shortDescription": {
+                "text": "Secret in ENV or ARG"
+              },
+              "fullDescription": {
+                "text": "Values set with ENV are stored in the image config and visible to anyone who can pull the image (`docker inspect`). Build arguments used by a RUN step are recorded in the image history (`docker history`). Neither is a safe place for passwords, tokens or keys."
+              },
+              "help": {
+                "text": "Pass build-time secrets with BuildKit secret mounts (RUN --mount=type=secret,id=npm_token ... and docker build --secret id=npm_token,env=NPM_TOKEN) and inject runtime secrets from the orchestrator (Docker/Kubernetes secrets, a vault) instead of baking them into the image.",
+                "markdown": "**Fix:** Pass build-time secrets with BuildKit secret mounts (`RUN --mount=type=secret,id=npm_token ...` and `docker build --secret id=npm_token,env=NPM_TOKEN`) and inject runtime secrets from the orchestrator (Docker/Kubernetes secrets, a vault) instead of baking them into the image."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#df006",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "docker",
+                  "dockerfile",
+                  "CIS-Docker-4.10"
+                ]
+              }
+            },
+            {
+              "id": "DF007",
+              "name": "HardCodedCredential",
+              "shortDescription": {
+                "text": "Hard-coded credential"
+              },
+              "fullDescription": {
+                "text": "A string matching a known credential format (cloud keys, private keys, API tokens, a password in a URL) appears in the Dockerfile. It is now in version control, in the build cache and, depending on the instruction, in the image itself. Treat it as leaked."
+              },
+              "help": {
+                "text": "Revoke and rotate the credential, remove it from the Dockerfile (and git history), and pass it at build time with RUN --mount=type=secret or at runtime from a secret store.",
+                "markdown": "**Fix:** Revoke and rotate the credential, remove it from the Dockerfile (and git history), and pass it at build time with `RUN --mount=type=secret` or at runtime from a secret store."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#df007",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "security-severity": "9.5",
+                "tags": [
+                  "security",
+                  "docker",
+                  "dockerfile",
+                  "CIS-Docker-4.10"
+                ]
+              }
+            },
+            {
+              "id": "DF009",
+              "name": "AddDownloadsARemoteFileWithoutAChecksum",
+              "shortDescription": {
+                "text": "ADD downloads a remote file without a checksum"
+              },
+              "fullDescription": {
+                "text": "ADD with a URL fetches content at build time without verifying it. A compromised or changed download silently ends up in the image."
+              },
+              "help": {
+                "text": "Use ADD --checksum=sha256:<hash> <url> <dest> (BuildKit), or download with curl and verify with sha256sum -c in the same RUN.",
+                "markdown": "**Fix:** Use `ADD --checksum=sha256:<hash> <url> <dest>` (BuildKit), or download with curl and verify with `sha256sum -c` in the same RUN."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#df009",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "docker",
+                  "dockerfile"
+                ]
+              }
+            },
+            {
+              "id": "DF010",
+              "name": "AddUsedInsteadOfCopy",
+              "shortDescription": {
+                "text": "ADD used instead of COPY"
+              },
+              "fullDescription": {
+                "text": "ADD has implicit behaviour: it auto-extracts local archives and can fetch URLs. Using it for plain files makes it easy to unpack something unexpected into the image."
+              },
+              "help": {
+                "text": "Use COPY for local files and directories; keep ADD for the cases that need extraction or a verified remote download.",
+                "markdown": "**Fix:** Use COPY for local files and directories; keep ADD for the cases that need extraction or a verified remote download."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#df010",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "security-severity": "3.0",
+                "tags": [
+                  "security",
+                  "docker",
+                  "dockerfile",
+                  "CIS-Docker-4.9"
+                ]
+              }
+            },
+            {
+              "id": "DF011",
+              "name": "RemoteScriptPipedToAShell",
+              "shortDescription": {
+                "text": "Remote script piped to a shell"
+              },
+              "fullDescription": {
+                "text": "`curl ... | sh` executes whatever the server returns at build time, with no integrity check. A compromised host, CDN or DNS record gets code execution in your build and a backdoor in the image."
+              },
+              "help": {
+                "text": "Download the script to a file, verify a pinned checksum or signature, then run it. Better still, install from the distribution's package manager.",
+                "markdown": "**Fix:** Download the script to a file, verify a pinned checksum or signature, then run it. Better still, install from the distribution's package manager."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#df011",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "docker",
+                  "dockerfile"
+                ]
+              }
+            },
+            {
+              "id": "DF012",
+              "name": "TlsOrSignatureVerificationDisabled",
+              "shortDescription": {
+                "text": "TLS or signature verification disabled"
+              },
+              "fullDescription": {
+                "text": "The build turns off certificate or package-signature checks. Anyone on the network path (a proxy, a hijacked mirror, a hostile Wi-Fi) can then substitute packages or scripts that run as root in your build."
+              },
+              "help": {
+                "text": "Remove the flag. If a corporate proxy re-signs TLS, add its CA certificate to the image's trust store instead of disabling verification.",
+                "markdown": "**Fix:** Remove the flag. If a corporate proxy re-signs TLS, add its CA certificate to the image's trust store instead of disabling verification."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#df012",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "docker",
+                  "dockerfile"
+                ]
+              }
+            },
+            {
+              "id": "DF013",
+              "name": "WorldWritablePermissions",
+              "shortDescription": {
+                "text": "World-writable permissions"
+              },
+              "fullDescription": {
+                "text": "`chmod 777` (or `o+w`) lets any user in the container modify the files, including the application code or scripts that root later executes. It is usually a shortcut around an ownership problem."
+              },
+              "help": {
+                "text": "Give ownership to the runtime user instead: COPY --chown=app:app ... or chown app:app, with permissions such as 755 for directories and 644 for files.",
+                "markdown": "**Fix:** Give ownership to the runtime user instead: `COPY --chown=app:app ...` or `chown app:app`, with permissions such as 755 for directories and 644 for files."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#df013",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "docker",
+                  "dockerfile"
+                ]
+              }
+            },
+            {
+              "id": "DF014",
+              "name": "SshServerInTheImage",
+              "shortDescription": {
+                "text": "SSH server in the image"
+              },
+              "fullDescription": {
+                "text": "Running sshd inside a container adds a long-lived remote-login service with its own keys and passwords to manage. Use `docker exec` / `kubectl exec` for shell access instead."
+              },
+              "help": {
+                "text": "Remove openssh-server and EXPOSE 22.",
+                "markdown": "**Fix:** Remove openssh-server and `EXPOSE 22`."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#df014",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "docker",
+                  "dockerfile",
+                  "CIS-Docker-5.6"
+                ]
+              }
+            },
+            {
+              "id": "DF015",
+              "name": "SudoUsedInTheImage",
+              "shortDescription": {
+                "text": "sudo used in the image"
+              },
+              "fullDescription": {
+                "text": "sudo in a container is either unnecessary (the build already runs as root) or a privilege-escalation path at runtime. Its TTY and signal behaviour is also unreliable in containers."
+              },
+              "help": {
+                "text": "Run the privileged step before switching USER, and do not install sudo. If you need to drop privileges at runtime, use gosu or su-exec.",
+                "markdown": "**Fix:** Run the privileged step before switching USER, and do not install sudo. If you need to drop privileges at runtime, use `gosu` or `su-exec`."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#df015",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "docker",
+                  "dockerfile"
+                ]
+              }
+            },
+            {
+              "id": "DF016",
+              "name": "SecretDeletedInALaterLayerIsStillInTheImage",
+              "shortDescription": {
+                "text": "Secret deleted in a later layer is still in the image"
+              },
+              "fullDescription": {
+                "text": "A credential file is copied in one instruction and deleted by a later RUN. Every instruction creates a new layer, so the file still exists in the earlier layer and can be recovered with `docker save` and `tar`. Deleting it only hides it."
+              },
+              "help": {
+                "text": "Never copy the secret. Use RUN --mount=type=secret,id=key,target=/root/.ssh/id_rsa ... so it is available for one step and never written to a layer, or do the work in a build stage that is not shipped.",
+                "markdown": "**Fix:** Never copy the secret. Use `RUN --mount=type=secret,id=key,target=/root/.ssh/id_rsa ...` so it is available for one step and never written to a layer, or do the work in a build stage that is not shipped."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#df016",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "security-severity": "9.5",
+                "tags": [
+                  "security",
+                  "docker",
+                  "dockerfile",
+                  "CIS-Docker-4.10"
+                ]
+              }
+            },
+            {
+              "id": "DF017",
+              "name": "WholeBuildContextCopiedWithoutADockerignore",
+              "shortDescription": {
+                "text": "Whole build context copied without a .dockerignore"
+              },
+              "fullDescription": {
+                "text": "`COPY . .` with no `.dockerignore` sends everything in the build context into the image: `.git`, `.env` files, local credentials, editor backups and test data."
+              },
+              "help": {
+                "text": "Add a .dockerignore that excludes at least .git, .env*, *.pem, *.key and local config, or copy only the paths the app needs.",
+                "markdown": "**Fix:** Add a `.dockerignore` that excludes at least `.git`, `.env*`, `*.pem`, `*.key` and local config, or copy only the paths the app needs."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#df017",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "docker",
+                  "dockerfile"
+                ]
+              }
+            },
+            {
+              "id": "IMG001",
+              "name": "ImageRunsAsRoot",
+              "shortDescription": {
+                "text": "Image runs as root"
+              },
+              "fullDescription": {
+                "text": "The image config has no `User` (or sets root / UID 0), so containers start as root unless the runtime overrides it. A compromised process then has root inside the container."
+              },
+              "help": {
+                "text": "Add USER <uid> to the Dockerfile's final stage, or run with --user / runAsNonRoot as a stopgap.",
+                "markdown": "**Fix:** Add `USER <uid>` to the Dockerfile's final stage, or run with `--user` / `runAsNonRoot` as a stopgap."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#img001",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "docker",
+                  "image",
+                  "CIS-Docker-4.1"
+                ]
+              }
+            },
+            {
+              "id": "IMG002",
+              "name": "NoHealthcheckInImage",
+              "shortDescription": {
+                "text": "No HEALTHCHECK in image"
+              },
+              "fullDescription": {
+                "text": "The image does not define a health check, so Docker cannot tell a hung container from a healthy one."
+              },
+              "help": {
+                "text": "Add a HEALTHCHECK instruction (or define liveness/readiness probes where Kubernetes runs it).",
+                "markdown": "**Fix:** Add a `HEALTHCHECK` instruction (or define liveness/readiness probes where Kubernetes runs it)."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#img002",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "security-severity": "3.0",
+                "tags": [
+                  "security",
+                  "docker",
+                  "image",
+                  "CIS-Docker-4.6"
+                ]
+              }
+            },
+            {
+              "id": "IMG003",
+              "name": "ImageReferencedByTheLatestTag",
+              "shortDescription": {
+                "text": "Image referenced by the latest tag"
+              },
+              "fullDescription": {
+                "text": "`latest` is mutable: the image you audited today is not necessarily the one that is deployed tomorrow."
+              },
+              "help": {
+                "text": "Deploy by immutable version tag or, better, by digest (repo@sha256:...).",
+                "markdown": "**Fix:** Deploy by immutable version tag or, better, by digest (`repo@sha256:...`)."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#img003",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "docker",
+                  "image"
+                ]
+              }
+            },
+            {
+              "id": "IMG004",
+              "name": "SecretInImageEnvironment",
+              "shortDescription": {
+                "text": "Secret in image environment"
+              },
+              "fullDescription": {
+                "text": "An environment variable baked into the image config looks like a credential. Anyone who can pull the image can read it with `docker inspect`."
+              },
+              "help": {
+                "text": "Remove the ENV from the Dockerfile, rotate the credential and inject it at runtime from a secret store.",
+                "markdown": "**Fix:** Remove the ENV from the Dockerfile, rotate the credential and inject it at runtime from a secret store."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#img004",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "docker",
+                  "image",
+                  "CIS-Docker-4.10"
+                ]
+              }
+            },
+            {
+              "id": "IMG005",
+              "name": "SecretInBuildHistory",
+              "shortDescription": {
+                "text": "Secret in build history"
+              },
+              "fullDescription": {
+                "text": "The image history (`docker history --no-trunc`) records each build step's command line, including build arguments. A secret passed with `--build-arg` or typed into a RUN line is readable by anyone with the image."
+              },
+              "help": {
+                "text": "Rotate the credential and rebuild using RUN --mount=type=secret instead of build args.",
+                "markdown": "**Fix:** Rotate the credential and rebuild using `RUN --mount=type=secret` instead of build args."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#img005",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "docker",
+                  "image",
+                  "CIS-Docker-4.10"
+                ]
+              }
+            },
+            {
+              "id": "IMG006",
+              "name": "CredentialFileInImage",
+              "shortDescription": {
+                "text": "Credential file in image"
+              },
+              "fullDescription": {
+                "text": "A file that is a credential by its nature (SSH private key, `.env`, cloud or registry credentials, a key store, `.git`) is present in the image's final filesystem."
+              },
+              "help": {
+                "text": "Remove it from the build (and add it to .dockerignore), rotate the credential, and mount secrets at build time or runtime instead.",
+                "markdown": "**Fix:** Remove it from the build (and add it to `.dockerignore`), rotate the credential, and mount secrets at build time or runtime instead."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#img006",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "security-severity": "8.0",
+                "tags": [
+                  "security",
+                  "docker",
+                  "image",
+                  "CIS-Docker-4.10"
+                ]
+              }
+            },
+            {
+              "id": "IMG007",
+              "name": "SecretFoundInImageFile",
+              "shortDescription": {
+                "text": "Secret found in image file"
+              },
+              "fullDescription": {
+                "text": "A file in the image contains a string that matches a known credential format (cloud keys, private keys, API tokens, a password in a URL)."
+              },
+              "help": {
+                "text": "Rotate the credential, remove it from the image, and load it at runtime from a secret store.",
+                "markdown": "**Fix:** Rotate the credential, remove it from the image, and load it at runtime from a secret store."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#img007",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "security-severity": "9.5",
+                "tags": [
+                  "security",
+                  "docker",
+                  "image",
+                  "CIS-Docker-4.10"
+                ]
+              }
+            },
+            {
+              "id": "IMG008",
+              "name": "DeletedSecretStillRecoverableFromALayer",
+              "shortDescription": {
+                "text": "Deleted secret still recoverable from a layer"
+              },
+              "fullDescription": {
+                "text": "A credential was added in one layer and deleted or overwritten in a later one. Layers are immutable: the original file is still inside the earlier layer and anyone with the image can extract it with `docker save` and `tar`."
+              },
+              "help": {
+                "text": "Rotate the credential. Rebuild so the secret never lands in a layer: use RUN --mount=type=secret, or a multi-stage build whose final stage copies only the build output. docker build --squash is not a fix for images that were already pushed.",
+                "markdown": "**Fix:** Rotate the credential. Rebuild so the secret never lands in a layer: use `RUN --mount=type=secret`, or a multi-stage build whose final stage copies only the build output. `docker build --squash` is not a fix for images that were already pushed."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#img008",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "security-severity": "9.5",
+                "tags": [
+                  "security",
+                  "docker",
+                  "image",
+                  "CIS-Docker-4.10"
+                ]
+              }
+            },
+            {
+              "id": "IMG009",
+              "name": "SshPortExposed",
+              "shortDescription": {
+                "text": "SSH port exposed"
+              },
+              "fullDescription": {
+                "text": "The image exposes port 22, which usually means an SSH daemon runs inside the container."
+              },
+              "help": {
+                "text": "Remove sshd and EXPOSE 22; use docker exec or kubectl exec for shell access.",
+                "markdown": "**Fix:** Remove sshd and `EXPOSE 22`; use `docker exec` or `kubectl exec` for shell access."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#img009",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "security-severity": "5.5",
+                "tags": [
+                  "security",
+                  "docker",
+                  "image",
+                  "CIS-Docker-5.6"
+                ]
+              }
+            },
+            {
+              "id": "IMG010",
+              "name": "ImageIsStale",
+              "shortDescription": {
+                "text": "Image is stale"
+              },
+              "fullDescription": {
+                "text": "The image was built a long time ago. Its OS packages and runtimes have almost certainly missed security updates since then."
+              },
+              "help": {
+                "text": "Rebuild regularly (weekly is common) from an updated base image, and automate it in CI.",
+                "markdown": "**Fix:** Rebuild regularly (weekly is common) from an updated base image, and automate it in CI."
+              },
+              "helpUri": "https://github.com/DaveyD347/docker-image-auditor/blob/main/docs/rules.md#img010",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "security-severity": "3.0",
+                "tags": [
+                  "security",
+                  "docker",
+                  "image"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "DF007",
+          "level": "error",
+          "message": {
+            "text": "AWS access key ID in ENV instruction (AKIA************MPLE)"
+          },
+          "properties": {
+            "security-severity": "9.5"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "ruleIndex": 4
+        },
+        {
+          "ruleId": "DF007",
+          "level": "error",
+          "message": {
+            "text": "password in URL in ENV instruction (s3***********rd)"
+          },
+          "properties": {
+            "security-severity": "9.5"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "ruleIndex": 4
+        },
+        {
+          "ruleId": "DF016",
+          "level": "error",
+          "message": {
+            "text": "COPY id_rsa (SSH private key) is deleted on line 16, but stays recoverable from this instruction's layer"
+          },
+          "properties": {
+            "security-severity": "9.5"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "ruleIndex": 12
+        },
+        {
+          "ruleId": "DF001",
+          "level": "error",
+          "message": {
+            "text": "final stage (stage 1, FROM node) never sets USER"
+          },
+          "properties": {
+            "security-severity": "8.0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "ruleIndex": 0
+        },
+        {
+          "ruleId": "DF012",
+          "level": "error",
+          "message": {
+            "text": "Node.js TLS verification disabled (NODE_TLS_REJECT_UNAUTHORIZED=0)"
+          },
+          "properties": {
+            "security-severity": "8.0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "ruleIndex": 8
+        },
+        {
+          "ruleId": "DF003",
+          "level": "warning",
+          "message": {
+            "text": "FROM node has no tag, so it pulls `latest`"
+          },
+          "properties": {
+            "security-severity": "5.5"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "ruleIndex": 1
+        },
+        {
+          "ruleId": "DF006",
+          "level": "warning",
+          "message": {
+            "text": "build argument `NPM_TOKEN` looks like a secret; build args used by RUN are recorded in the image history"
+          },
+          "properties": {
+            "security-severity": "5.5"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "ruleIndex": 3
+        },
+        {
+          "ruleId": "DF011",
+          "level": "warning",
+          "message": {
+            "text": "RUN pipes a downloaded script straight into an interpreter (curl -fsSL https://deb.nodesource.com/setup_22.x | bash)"
+          },
+          "properties": {
+            "security-severity": "5.5"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "ruleIndex": 7
+        },
+        {
+          "ruleId": "DF014",
+          "level": "warning",
+          "message": {
+            "text": "RUN installs an SSH server"
+          },
+          "properties": {
+            "security-severity": "5.5"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "ruleIndex": 10
+        },
+        {
+          "ruleId": "DF015",
+          "level": "warning",
+          "message": {
+            "text": "RUN uses or installs sudo"
+          },
+          "properties": {
+            "security-severity": "5.5"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "ruleIndex": 11
+        },
+        {
+          "ruleId": "DF017",
+          "level": "warning",
+          "message": {
+            "text": "COPY . copies the whole build context and there is no .dockerignore"
+          },
+          "properties": {
+            "security-severity": "5.5"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 14
+                }
+              }
+            }
+          ],
+          "ruleIndex": 13
+        },
+        {
+          "ruleId": "DF009",
+          "level": "warning",
+          "message": {
+            "text": "ADD https://example.com/tools/healthcheck.sh is not verified with --checksum"
+          },
+          "properties": {
+            "security-severity": "5.5"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "ruleIndex": 5
+        },
+        {
+          "ruleId": "DF013",
+          "level": "warning",
+          "message": {
+            "text": "chmod 777 makes files world-writable"
+          },
+          "properties": {
+            "security-severity": "5.5"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 22
+                }
+              }
+            }
+          ],
+          "ruleIndex": 9
+        },
+        {
+          "ruleId": "DF014",
+          "level": "warning",
+          "message": {
+            "text": "EXPOSE 22 publishes an SSH port"
+          },
+          "properties": {
+            "security-severity": "5.5"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 24
+                }
+              }
+            }
+          ],
+          "ruleIndex": 10
+        },
+        {
+          "ruleId": "DF005",
+          "level": "note",
+          "message": {
+            "text": "final stage (stage 1) defines no HEALTHCHECK"
+          },
+          "properties": {
+            "security-severity": "3.0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "ruleIndex": 2
+        },
+        {
+          "ruleId": "DF010",
+          "level": "note",
+          "message": {
+            "text": "ADD config.json copies local files; use COPY"
+          },
+          "properties": {
+            "security-severity": "3.0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/insecure/Dockerfile"
+                },
+                "region": {
+                  "startLine": 21
+                }
+              }
+            }
+          ],
+          "ruleIndex": 6
+        },
+        {
+          "ruleId": "IMG004",
+          "level": "error",
+          "message": {
+            "text": "[acme/demo-api:latest] ENV DATABASE_URL contains a password in URL (DATABASE_URL=wXHA**********BOTi)"
+          },
+          "properties": {
+            "security-severity": "9.5"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "acme/demo-api:latest",
+                  "kind": "image"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "acme/demo-api:latest"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "dockauditImage/v1": "acme/demo-api:latest|IMG004|ENV DATABASE_URL contains a password in URL"
+          },
+          "ruleIndex": 17
+        },
+        {
+          "ruleId": "IMG005",
+          "level": "error",
+          "message": {
+            "text": "[acme/demo-api:latest] history step 4 contains a password in URL (wXHA**********BOTi)"
+          },
+          "properties": {
+            "security-severity": "9.5"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "acme/demo-api:latest",
+                  "kind": "image"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "acme/demo-api:latest"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "dockauditImage/v1": "acme/demo-api:latest|IMG005|history step 4 contains a password in URL"
+          },
+          "ruleIndex": 18
+        },
+        {
+          "ruleId": "IMG005",
+          "level": "error",
+          "message": {
+            "text": "[acme/demo-api:latest] history step 8 contains an npm token (npm_********************************Rgzj)"
+          },
+          "properties": {
+            "security-severity": "9.5"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "acme/demo-api:latest",
+                  "kind": "image"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "acme/demo-api:latest"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "dockauditImage/v1": "acme/demo-api:latest|IMG005|history step 8 contains an npm token"
+          },
+          "ruleIndex": 18
+        },
+        {
+          "ruleId": "IMG007",
+          "level": "error",
+          "message": {
+            "text": "[acme/demo-api:latest] /app/.env is a dotenv file containing a GitHub token (from layer 2/5 (COPY . . # buildkit)) (ghp_********************************1e16, wXHA**********BOTi)"
+          },
+          "properties": {
+            "security-severity": "9.5"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "acme/demo-api:latest",
+                  "kind": "image"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "acme/demo-api:latest"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "dockauditImage/v1": "acme/demo-api:latest|IMG007|/app/.env"
+          },
+          "ruleIndex": 20
+        },
+        {
+          "ruleId": "IMG007",
+          "level": "error",
+          "message": {
+            "text": "[acme/demo-api:latest] /app/.npmrc is an npm config file containing an npm token (from layer 4/5 (RUN |1 NPM_TOKEN=npm_********************************Rgzj /bin/sh -c \u2026)) (npm_********************************Rgzj)"
+          },
+          "properties": {
+            "security-severity": "9.5"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "acme/demo-api:latest",
+                  "kind": "image"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "acme/demo-api:latest"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "dockauditImage/v1": "acme/demo-api:latest|IMG007|/app/.npmrc"
+          },
+          "ruleIndex": 20
+        },
+        {
+          "ruleId": "IMG007",
+          "level": "error",
+          "message": {
+            "text": "[acme/demo-api:latest] /root/.aws/credentials is an AWS credentials file containing an AWS access key ID (from layer 5/5 (RUN /bin/sh -c mkdir -p /root/.aws && printf ... > /root/.aws/credent\u2026)) (AKIA************VCWW, OyNj********************************sxQI)"
+          },
+          "properties": {
+            "security-severity": "9.5"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "acme/demo-api:latest",
+                  "kind": "image"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "acme/demo-api:latest"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "dockauditImage/v1": "acme/demo-api:latest|IMG007|/root/.aws/credentials"
+          },
+          "ruleIndex": 20
+        },
+        {
+          "ruleId": "IMG008",
+          "level": "error",
+          "message": {
+            "text": "[acme/demo-api:latest] /root/.ssh/id_rsa (SSH private key) was added in layer 3/5 (COPY id_rsa /root/.ssh/id_rsa # buildkit) and deleted in layer 4, but is still in the earlier layer (-----BEGIN OPENSSH PRIVATE KEY-----)"
+          },
+          "properties": {
+            "security-severity": "9.5"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "acme/demo-api:latest",
+                  "kind": "image"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "acme/demo-api:latest"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "dockauditImage/v1": "acme/demo-api:latest|IMG008|/root/.ssh/id_rsa"
+          },
+          "ruleIndex": 21
+        },
+        {
+          "ruleId": "IMG001",
+          "level": "error",
+          "message": {
+            "text": "[acme/demo-api:latest] image config has no User; containers run as root"
+          },
+          "properties": {
+            "security-severity": "8.0"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "acme/demo-api:latest",
+                  "kind": "image"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "acme/demo-api:latest"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "dockauditImage/v1": "acme/demo-api:latest|IMG001|image config has no User; containers run as root"
+          },
+          "ruleIndex": 14
+        },
+        {
+          "ruleId": "IMG004",
+          "level": "error",
+          "message": {
+            "text": "[acme/demo-api:latest] ENV API_SECRET looks like a credential (API_SECRET=iTOB**********AHXw)"
+          },
+          "properties": {
+            "security-severity": "8.0"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "acme/demo-api:latest",
+                  "kind": "image"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "acme/demo-api:latest"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "dockauditImage/v1": "acme/demo-api:latest|IMG004|ENV API_SECRET looks like a credential"
+          },
+          "ruleIndex": 17
+        },
+        {
+          "ruleId": "IMG006",
+          "level": "error",
+          "message": {
+            "text": "[acme/demo-api:latest] /app/.git/config: git repository metadata (from layer 2/5 (COPY . . # buildkit))"
+          },
+          "properties": {
+            "security-severity": "8.0"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "acme/demo-api:latest",
+                  "kind": "image"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "acme/demo-api:latest"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "dockauditImage/v1": "acme/demo-api:latest|IMG006|/app/.git/config"
+          },
+          "ruleIndex": 19
+        },
+        {
+          "ruleId": "IMG003",
+          "level": "warning",
+          "message": {
+            "text": "[acme/demo-api:latest] acme/demo-api:latest uses the latest tag"
+          },
+          "properties": {
+            "security-severity": "5.5"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "acme/demo-api:latest",
+                  "kind": "image"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "acme/demo-api:latest"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "dockauditImage/v1": "acme/demo-api:latest|IMG003|acme/demo-api:latest uses the latest tag"
+          },
+          "ruleIndex": 16
+        },
+        {
+          "ruleId": "IMG009",
+          "level": "warning",
+          "message": {
+            "text": "[acme/demo-api:latest] image exposes 22/tcp"
+          },
+          "properties": {
+            "security-severity": "5.5"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "acme/demo-api:latest",
+                  "kind": "image"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "acme/demo-api:latest"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "dockauditImage/v1": "acme/demo-api:latest|IMG009|image exposes 22/tcp"
+          },
+          "ruleIndex": 22
+        },
+        {
+          "ruleId": "IMG002",
+          "level": "note",
+          "message": {
+            "text": "[acme/demo-api:latest] image defines no HEALTHCHECK"
+          },
+          "properties": {
+            "security-severity": "3.0"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "acme/demo-api:latest",
+                  "kind": "image"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "acme/demo-api:latest"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "dockauditImage/v1": "acme/demo-api:latest|IMG002|image defines no HEALTHCHECK"
+          },
+          "ruleIndex": 15
+        },
+        {
+          "ruleId": "IMG010",
+          "level": "note",
+          "message": {
+            "text": "[acme/demo-api:latest] image was built 640 days ago (2025-03-02)"
+          },
+          "properties": {
+            "security-severity": "3.0"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "acme/demo-api:latest",
+                  "kind": "image"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "acme/demo-api:latest"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "dockauditImage/v1": "acme/demo-api:latest|IMG010|image was built 640 days ago (2025-03-02)"
+          },
+          "ruleIndex": 23
+        }
+      ]
+    }
+  ]
+}
