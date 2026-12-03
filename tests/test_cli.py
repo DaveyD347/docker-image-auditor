@@ -140,7 +140,7 @@ def test_bad_config(capsys, tmp_path, content, msg):
 def test_sarif_output(capsys, tmp_path):
     sarif_path = tmp_path / "out.sarif"
     run(capsys, str(INSECURE), "--sarif-file", str(sarif_path), "-q")
-    sarif = json.loads(sarif_path.read_text())
+    sarif = json.loads(sarif_path.read_text(encoding="utf-8"))
     run_ = sarif["runs"][0]
     assert sarif["version"] == "2.1.0"
     rule_ids = [r["id"] for r in run_["tool"]["driver"]["rules"]]
@@ -156,7 +156,7 @@ def test_sarif_output(capsys, tmp_path):
 def test_markdown_output(capsys, tmp_path):
     out_file = tmp_path / "r.md"
     run(capsys, str(INSECURE), str(HARDENED), "-f", "markdown", "-o", str(out_file))
-    md = out_file.read_text()
+    md = out_file.read_text(encoding="utf-8")
     assert md.startswith("# dockaudit report")
     assert "✅ No findings." in md and "How to fix" in md and "DF016" in md
 
@@ -168,8 +168,8 @@ def test_github_mode(capsys, tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_OUTPUT", str(outputs))
     _, out, _ = run(capsys, str(INSECURE), "-q")
     assert "::error file=" in out and ",line=" in out
-    assert "# dockaudit report" in summary.read_text()
-    values = dict(line.split("=", 1) for line in outputs.read_text().split())
+    assert "# dockaudit report" in summary.read_text(encoding="utf-8")
+    values = dict(line.split("=", 1) for line in outputs.read_text(encoding="utf-8").split())
     assert int(values["critical"]) >= 3 and int(values["findings"]) > 10
 
 
